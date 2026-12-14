@@ -1,10 +1,14 @@
 import { defineConfig } from "drizzle-kit";
-import { parseEnv } from "./src/config/env.js";
+import { parseEnv } from "./src/config/env.ts";
 
 const config = parseEnv(process.env);
 
 export default defineConfig({
-  schema: "./src/db/schema/index.ts",
+  schema: [
+    "./src/modules/auth/schema.ts",
+    "./src/modules/ledger/schema.ts",
+    "./src/modules/wallets/schema.ts"
+  ],
   out: "./drizzle",
   dialect: "postgresql",
   dbCredentials: {

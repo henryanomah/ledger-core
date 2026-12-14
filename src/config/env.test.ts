@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { parseEnv } from "../../src/config/env.js";
+import { parseEnv } from "./env.ts";
+
+const VALID_SECRET = "dev-secret-value-at-least-32-characters-long";
 
 describe("parseEnv", () => {
   it("parses valid development environment and selects DATABASE_URL", () => {
@@ -7,14 +9,17 @@ describe("parseEnv", () => {
       NODE_ENV: "development",
       PORT: "4000",
       LOG_LEVEL: "debug",
-      DATABASE_URL: "postgresql://user:pass@localhost:5432/ledger_dev"
+      DATABASE_URL: "postgresql://user:pass@localhost:5432/ledger_dev",
+      BETTER_AUTH_SECRET: VALID_SECRET
     });
 
     expect(config).toEqual({
       nodeEnv: "development",
       port: 4000,
       logLevel: "debug",
-      databaseUrl: "postgresql://user:pass@localhost:5432/ledger_dev"
+      databaseUrl: "postgresql://user:pass@localhost:5432/ledger_dev",
+      betterAuthSecret: VALID_SECRET,
+      betterAuthUrl: "http://localhost:4000"
     });
   });
 
@@ -22,7 +27,8 @@ describe("parseEnv", () => {
     const config = parseEnv({
       NODE_ENV: "test",
       DATABASE_URL: "postgresql://user:pass@localhost:5432/ledger_dev",
-      TEST_DATABASE_URL: "postgresql://user:pass@localhost:5432/ledger_test"
+      TEST_DATABASE_URL: "postgresql://user:pass@localhost:5432/ledger_test",
+      BETTER_AUTH_SECRET: VALID_SECRET
     });
 
     expect(config.nodeEnv).toBe("test");
@@ -33,7 +39,8 @@ describe("parseEnv", () => {
     expect(() =>
       parseEnv({
         NODE_ENV: "test",
-        DATABASE_URL: "postgresql://user:pass@localhost:5432/ledger_dev"
+        DATABASE_URL: "postgresql://user:pass@localhost:5432/ledger_dev",
+        BETTER_AUTH_SECRET: VALID_SECRET
       })
     ).toThrow(/TEST_DATABASE_URL/);
   });
@@ -45,7 +52,8 @@ describe("parseEnv", () => {
       parseEnv({
         NODE_ENV: "test",
         DATABASE_URL: sameUrl,
-        TEST_DATABASE_URL: sameUrl
+        TEST_DATABASE_URL: sameUrl,
+        BETTER_AUTH_SECRET: VALID_SECRET
       })
     ).toThrow(/TEST_DATABASE_URL.*DATABASE_URL/);
   });
@@ -53,8 +61,18 @@ describe("parseEnv", () => {
   it("fails fast in non-test mode when DATABASE_URL is missing", () => {
     expect(() =>
       parseEnv({
-        NODE_ENV: "development"
+        NODE_ENV: "development",
+        BETTER_AUTH_SECRET: VALID_SECRET
       })
     ).toThrow(/DATABASE_URL/);
+  });
+
+  it("fails fast when BETTER_AUTH_SECRET is missing", () => {
+    expect(() =>
+      parseEnv({
+        NODE_ENV: "test",
+        TEST_DATABASE_URL: "postgresql://user:pass@localhost:5432/ledger_test"
+      })
+    ).toThrow(/BETTER_AUTH_SECRET/);
   });
 });

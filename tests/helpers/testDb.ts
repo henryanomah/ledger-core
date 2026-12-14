@@ -2,8 +2,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
-import { parseEnv } from "../../src/config/env.js";
-import { createDb, type AppDatabase, type DatabaseClient } from "../../src/db/client.js";
+import { parseEnv } from "../../src/config/env.ts";
+import { createDb, type AppDatabase, type DatabaseClient } from "../../src/db/client.ts";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);

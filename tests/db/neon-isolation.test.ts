@@ -1,11 +1,11 @@
 import { eq, sql } from "drizzle-orm";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { createApp } from "../../src/app.js";
-import { createLogger } from "../../src/config/logger.js";
-import { createDb, type DatabaseClient } from "../../src/db/client.js";
-import { systemMetadata } from "../../src/db/schema/index.js";
-import { cleanTestDatabase, setupTestDb } from "../helpers/testDb.js";
+import { createApp } from "../../src/app.ts";
+import { createLogger } from "../../src/config/logger.ts";
+import { createDb, type DatabaseClient } from "../../src/db/client.ts";
+import { ledgerAccounts } from "../../src/db/schema/index.ts";
+import { cleanTestDatabase, setupTestDb } from "../helpers/testDb.ts";
 
 describe("Neon test branch isolation & health integration", () => {
   let testClient: DatabaseClient;
@@ -39,16 +39,19 @@ describe("Neon test branch isolation & health integration", () => {
   });
 
   it("runs migrations and writes/cleans data on TEST_DATABASE_URL without touching DATABASE_URL", async () => {
-    const markerKey = `isolation-probe-${Date.now()}`;
-    await testClient.db.insert(systemMetadata).values({
-      key: markerKey,
-      value: "test-branch-only"
+    const markerName = `isolation-probe-${Date.now()}`;
+    await testClient.db.insert(ledgerAccounts).values({
+      name: markerName,
+      accountType: "asset",
+      currency: "USD",
+      allowNegative: false,
+      balance: 0
     });
 
     const testRows = await testClient.db
       .select()
-      .from(systemMetadata)
-      .where(eq(systemMetadata.key, markerKey));
+      .from(ledgerAccounts)
+      .where(eq(ledgerAccounts.name, markerName));
     expect(testRows).toHaveLength(1);
 
     const devDatabaseUrl = process.env.DATABASE_URL;
@@ -56,15 +59,15 @@ describe("Neon test branch isolation & health integration", () => {
       const devClient = createDb(devDatabaseUrl);
       try {
         const regClassResult = await devClient.db.execute<{ tbl: string | null }>(
-          sql`SELECT to_regclass('public.system_metadata') AS tbl`
+          sql`SELECT to_regclass('public.ledger_accounts') AS tbl`
         );
         const tableExistsOnDev = regClassResult.rows[0]?.tbl !== null;
 
         if (tableExistsOnDev) {
           const devRows = await devClient.db
             .select()
-            .from(systemMetadata)
-            .where(eq(systemMetadata.key, markerKey));
+            .from(ledgerAccounts)
+            .where(eq(ledgerAccounts.name, markerName));
           expect(devRows).toHaveLength(0);
         } else {
           expect(tableExistsOnDev).toBe(false);
@@ -77,8 +80,8 @@ describe("Neon test branch isolation & health integration", () => {
     await cleanTestDatabase(testClient.db);
     const afterCleanup = await testClient.db
       .select()
-      .from(systemMetadata)
-      .where(eq(systemMetadata.key, markerKey));
+      .from(ledgerAccounts)
+      .where(eq(ledgerAccounts.name, markerName));
     expect(afterCleanup).toHaveLength(0);
   });
 });

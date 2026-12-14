@@ -1,7 +1,7 @@
 import request from "supertest";
 import { describe, expect, it } from "vitest";
-import { createApp } from "../../src/app.js";
-import { createLogger } from "../../src/config/logger.js";
+import { createApp } from "./app.ts";
+import { createLogger } from "./config/logger.ts";
 
 describe("GET /api/v1/health", () => {
   it("returns 200 OK when PostgreSQL is reachable", async () => {

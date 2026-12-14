@@ -1,5 +1,5 @@
 import pino, { type Logger } from "pino";
-import type { LogLevel } from "./env.js";
+import type { LogLevel } from "./env.ts";
 
 /**
  * Creates a structured Pino logger with sensitive HTTP headers redacted.

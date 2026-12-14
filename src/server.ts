@@ -1,12 +1,26 @@
-import { createApp } from "./app.js";
-import { parseEnv } from "./config/env.js";
-import { createLogger } from "./config/logger.js";
-import { createDb } from "./db/client.js";
+import { createApp } from "./app.ts";
+import { parseEnv } from "./config/env.ts";
+import { createLogger } from "./config/logger.ts";
+import { createDb } from "./db/client.ts";
+import { createAuth } from "./modules/auth/auth.ts";
+import { createAuthMiddleware } from "./modules/auth/middleware.ts";
+import { provisionUserWallet } from "./modules/wallets/service.ts";
 
 const config = parseEnv(process.env);
 const logger = createLogger(config.logLevel);
 const database = createDb(config.databaseUrl);
-const app = createApp({ db: database.db, logger });
+
+const auth = createAuth({
+  db: database.db,
+  secret: config.betterAuthSecret,
+  baseURL: config.betterAuthUrl,
+  onUserCreated: async (userId) => {
+    await provisionUserWallet(database.db, userId);
+  }
+});
+const authMiddleware = createAuthMiddleware(auth);
+
+const app = createApp({ db: database.db, logger, auth, authMiddleware });
 
 const server = app.listen(config.port, () => {
   logger.info({ port: config.port, env: config.nodeEnv }, "LedgerCore server listening");
@@ -26,9 +40,9 @@ function shutdown(signal: string): void {
 }
 
 process.on("SIGINT", () => {
-  void shutdown("SIGINT");
+  shutdown("SIGINT");
 });
 
 process.on("SIGTERM", () => {
-  void shutdown("SIGTERM");
+  shutdown("SIGTERM");
 });
