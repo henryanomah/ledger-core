@@ -3,6 +3,7 @@ import {
   bigint,
   boolean,
   check,
+  index,
   pgEnum,
   pgTable,
   text,
@@ -52,5 +53,8 @@ export const entries = pgTable(
     currency: text("currency").notNull().default("USD"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
   },
-  (table) => [check("entries_amount_positive", sql`${table.amount} > 0`)]
+  (table) => [
+    check("entries_amount_positive", sql`${table.amount} > 0`),
+    index("entries_account_created_id_idx").on(table.accountId, table.createdAt, table.id)
+  ]
 );

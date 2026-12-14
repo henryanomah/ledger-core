@@ -43,6 +43,13 @@
       "when": 1797282188440,
       "tag": "0005_pink_ezekiel",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797283806876,
+      "tag": "0006_curvy_viper",
+      "breakpoints": true
     }
   ]
 }

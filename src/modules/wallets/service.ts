@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import type { AppDatabase } from "../../db/client.ts";
-import { createLedgerAccount, getLedgerAccountBalance } from "../ledger/service.ts";
+import { LedgerService } from "../ledger/service.ts";
+import { encodeCursor, type EntryCursor } from "./pagination.ts";
 import { wallets } from "./schema.ts";
 
 export class WalletInactiveError extends Error {
@@ -68,7 +69,7 @@ export function getWalletRecordById(
  */
 export async function provisionUserWallet(db: AppDatabase, userId: string): Promise<WalletSummary> {
   return db.transaction(async (tx) => {
-    const ledgerAccount = await createLedgerAccount(tx, {
+    const ledgerAccount = await LedgerService.createLedgerAccount(tx, {
       name: `user:${userId}:USD`,
       accountType: "liability",
       currency: "USD",
@@ -119,7 +120,7 @@ export async function getWalletByUserId(
     return null;
   }
 
-  const balance = await getLedgerAccountBalance(db, wallet.ledgerAccountId);
+  const balance = await LedgerService.getLedgerAccountBalance(db, wallet.ledgerAccountId);
   if (balance === null) {
     return null;
   }
@@ -129,5 +130,39 @@ export async function getWalletByUserId(
     currency: wallet.currency,
     status: wallet.status,
     availableBalance: balance
+  };
+}
+
+/**
+ * Returns cursor-paginated ledger entries for a user's wallet.
+ */
+export async function getWalletTransactions(params: {
+  db: AppDatabase;
+  userId: string;
+  limit: number;
+  cursor: EntryCursor | undefined;
+}) {
+  const wallet = await getWalletRecordByUserId(params.db, params.userId);
+  if (!wallet) {
+    return null;
+  }
+
+  const { items, hasMore } = await LedgerService.listAccountEntries({
+    db: params.db,
+    accountId: wallet.ledgerAccountId,
+    limit: params.limit,
+    cursor: params.cursor
+  });
+
+  const lastItem = items.at(-1);
+  const nextCursor =
+    hasMore && lastItem ? encodeCursor({ createdAt: lastItem.createdAt, id: lastItem.id }) : null;
+
+  return {
+    items: items.map((item) => ({
+      ...item,
+      createdAt: item.createdAt.toISOString()
+    })),
+    nextCursor
   };
 }
