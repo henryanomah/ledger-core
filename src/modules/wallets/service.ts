@@ -3,6 +3,13 @@ import type { AppDatabase } from "../../db/client.ts";
 import { createLedgerAccount, getLedgerAccountBalance } from "../ledger/service.ts";
 import { wallets } from "./schema.ts";
 
+export class WalletInactiveError extends Error {
+  constructor() {
+    super("Active wallet not found for user");
+    this.name = "WalletInactiveError";
+  }
+}
+
 export interface WalletRecord {
   walletId: string;
   userId: string;

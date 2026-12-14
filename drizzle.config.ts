@@ -9,6 +9,7 @@ export default defineConfig({
     "./src/modules/deposits/schema.ts",
     "./src/modules/idempotency/schema.ts",
     "./src/modules/ledger/schema.ts",
+    "./src/modules/transfers/schema.ts",
     "./src/modules/wallets/schema.ts"
   ],
   out: "./drizzle",

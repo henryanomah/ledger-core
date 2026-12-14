@@ -8,6 +8,7 @@ import type { AppAuth } from "./modules/auth/auth.ts";
 import type { AuthMiddleware } from "./modules/auth/middleware.ts";
 import type { DepositProvider } from "./modules/deposits/provider.ts";
 import { createDepositRouter } from "./modules/deposits/routes.ts";
+import { createTransferRouter } from "./modules/transfers/routes.ts";
 import { createWalletRouter } from "./modules/wallets/routes.ts";
 
 export interface HealthCheckDb {
@@ -62,6 +63,14 @@ export function createApp({
     app.use(
       "/api/v1/wallet",
       createWalletRouter({
+        db: db as AppDatabase,
+        requireAuth: authMiddleware.requireAuth
+      })
+    );
+
+    app.use(
+      "/api/v1/transfers",
+      createTransferRouter({
         db: db as AppDatabase,
         requireAuth: authMiddleware.requireAuth
       })

@@ -3,10 +3,12 @@ import { eq } from "drizzle-orm";
 import type { AppDatabase, AppTransaction } from "../../db/client.ts";
 import { LedgerService } from "../ledger/service.ts";
 import {
+  WalletInactiveError,
   getWalletRecordById,
   getWalletRecordByUserId,
   type WalletRecord
 } from "../wallets/service.ts";
+export { WalletInactiveError };
 import type { DepositProvider } from "./provider.ts";
 import { deposits } from "./schema.ts";
 
@@ -28,13 +30,6 @@ export class DepositAlreadyFinalizedError extends Error {
   constructor(depositId: string, status: string) {
     super(`Deposit ${depositId} is already ${status}`);
     this.name = "DepositAlreadyFinalizedError";
-  }
-}
-
-export class WalletInactiveError extends Error {
-  constructor() {
-    super("Active wallet not found for user");
-    this.name = "WalletInactiveError";
   }
 }
 
