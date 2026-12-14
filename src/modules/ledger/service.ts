@@ -71,7 +71,7 @@ export async function getLedgerAccountBalance(
 /**
  * Idempotently seeds the core system ledger accounts required for deposits and withdrawal holds.
  */
-export async function ensureSystemAccounts(db: AppDatabase): Promise<{
+export async function ensureSystemAccounts(db: LedgerDbOrTx): Promise<{
   platformCash: typeof ledgerAccounts.$inferSelect;
   pendingWithdrawals: typeof ledgerAccounts.$inferSelect;
 }> {

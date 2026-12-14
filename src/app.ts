@@ -6,6 +6,8 @@ import { pinoHttp } from "pino-http";
 import type { AppDatabase } from "./db/client.ts";
 import type { AppAuth } from "./modules/auth/auth.ts";
 import type { AuthMiddleware } from "./modules/auth/middleware.ts";
+import type { DepositProvider } from "./modules/deposits/provider.ts";
+import { createDepositRouter } from "./modules/deposits/routes.ts";
 import { createWalletRouter } from "./modules/wallets/routes.ts";
 
 export interface HealthCheckDb {
@@ -17,12 +19,19 @@ export interface CreateAppOptions {
   logger: Logger;
   auth?: AppAuth;
   authMiddleware?: AuthMiddleware;
+  depositProvider?: DepositProvider;
 }
 
 /**
- * Builds the Express application with structured logging, auth routes, wallet routes, and health checks.
+ * Builds the Express application with structured logging, auth routes, wallet/deposit routes, and health checks.
  */
-export function createApp({ db, logger, auth, authMiddleware }: CreateAppOptions): Express {
+export function createApp({
+  db,
+  logger,
+  auth,
+  authMiddleware,
+  depositProvider
+}: CreateAppOptions): Express {
   const app = express();
 
   app.use(pinoHttp({ logger }));
@@ -57,6 +66,17 @@ export function createApp({ db, logger, auth, authMiddleware }: CreateAppOptions
         requireAuth: authMiddleware.requireAuth
       })
     );
+
+    if (depositProvider) {
+      app.use(
+        "/api/v1/deposits",
+        createDepositRouter({
+          db: db as AppDatabase,
+          requireAuth: authMiddleware.requireAuth,
+          provider: depositProvider
+        })
+      );
+    }
   }
 
   return app;

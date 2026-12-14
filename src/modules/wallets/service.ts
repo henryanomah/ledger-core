@@ -3,11 +3,57 @@ import type { AppDatabase } from "../../db/client.ts";
 import { createLedgerAccount, getLedgerAccountBalance } from "../ledger/service.ts";
 import { wallets } from "./schema.ts";
 
+export interface WalletRecord {
+  walletId: string;
+  userId: string;
+  ledgerAccountId: string;
+  currency: string;
+  status: "active" | "frozen" | "closed";
+}
+
 export interface WalletSummary {
   walletId: string;
   currency: string;
   status: "active" | "frozen" | "closed";
   availableBalance: number;
+}
+
+async function findWalletRecord(
+  db: Pick<AppDatabase, "select">,
+  condition: ReturnType<typeof eq>
+): Promise<WalletRecord | null> {
+  const [wallet] = await db
+    .select({
+      walletId: wallets.id,
+      userId: wallets.userId,
+      ledgerAccountId: wallets.ledgerAccountId,
+      currency: wallets.currency,
+      status: wallets.status
+    })
+    .from(wallets)
+    .where(condition);
+
+  return wallet ?? null;
+}
+
+/**
+ * Fetches a user's wallet record including its linked ledger account ID.
+ */
+export function getWalletRecordByUserId(
+  db: Pick<AppDatabase, "select">,
+  userId: string
+): Promise<WalletRecord | null> {
+  return findWalletRecord(db, eq(wallets.userId, userId));
+}
+
+/**
+ * Fetches a wallet record by wallet ID.
+ */
+export function getWalletRecordById(
+  db: Pick<AppDatabase, "select">,
+  walletId: string
+): Promise<WalletRecord | null> {
+  return findWalletRecord(db, eq(wallets.id, walletId));
 }
 
 /**

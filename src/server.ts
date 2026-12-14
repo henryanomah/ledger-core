@@ -4,6 +4,7 @@ import { createLogger } from "./config/logger.ts";
 import { createDb } from "./db/client.ts";
 import { createAuth } from "./modules/auth/auth.ts";
 import { createAuthMiddleware } from "./modules/auth/middleware.ts";
+import { SimulatedDepositProvider } from "./modules/deposits/provider.ts";
 import { provisionUserWallet } from "./modules/wallets/service.ts";
 
 const config = parseEnv(process.env);
@@ -20,7 +21,13 @@ const auth = createAuth({
 });
 const authMiddleware = createAuthMiddleware(auth);
 
-const app = createApp({ db: database.db, logger, auth, authMiddleware });
+const app = createApp({
+  db: database.db,
+  logger,
+  auth,
+  authMiddleware,
+  depositProvider: new SimulatedDepositProvider()
+});
 
 const server = app.listen(config.port, () => {
   logger.info({ port: config.port, env: config.nodeEnv }, "LedgerCore server listening");
