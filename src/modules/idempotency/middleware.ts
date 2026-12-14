@@ -1,10 +1,9 @@
 import type { NextFunction, Request, RequestHandler, Response } from "express";
-import type { AppDatabase } from "../../db/client.ts";
+import type { AppDatabase, AppTransaction } from "../../db/client.ts";
 import type { AuthenticatedUser } from "../auth/middleware.ts";
 import {
   DEFAULT_STALE_AFTER_MS,
   executeIdempotent,
-  type AppTransaction,
   type IdempotentResult
 } from "./service.ts";
 

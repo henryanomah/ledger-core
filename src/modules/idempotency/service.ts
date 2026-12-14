@@ -1,11 +1,9 @@
 import { and, eq } from "drizzle-orm";
-import type { AppDatabase } from "../../db/client.ts";
+import type { AppDatabase, AppTransaction } from "../../db/client.ts";
 import { hashRequestPayload } from "./hash.ts";
 import { idempotencyKeys } from "./schema.ts";
 
 export const DEFAULT_STALE_AFTER_MS = 30_000;
-
-export type AppTransaction = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
 
 export interface IdempotentResult<T = unknown> {
   status: number;
