@@ -10,6 +10,10 @@ import type { DepositProvider } from "./modules/deposits/provider.ts";
 import { createDepositRouter } from "./modules/deposits/routes.ts";
 import { createTransferRouter } from "./modules/transfers/routes.ts";
 import { createWalletRouter } from "./modules/wallets/routes.ts";
+import {
+  createAdminWithdrawalRouter,
+  createWithdrawalRouter
+} from "./modules/withdrawals/routes.ts";
 
 export interface HealthCheckDb {
   execute: (query: SQL) => Promise<unknown>;
@@ -73,6 +77,22 @@ export function createApp({
       createTransferRouter({
         db: db as AppDatabase,
         requireAuth: authMiddleware.requireAuth
+      })
+    );
+
+    app.use(
+      "/api/v1/withdrawals",
+      createWithdrawalRouter({
+        db: db as AppDatabase,
+        requireAuth: authMiddleware.requireAuth
+      })
+    );
+
+    app.use(
+      "/api/v1/admin/withdrawals",
+      createAdminWithdrawalRouter({
+        db: db as AppDatabase,
+        requireAdmin: authMiddleware.requireAdmin
       })
     );
 

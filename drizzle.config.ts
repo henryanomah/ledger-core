@@ -10,7 +10,8 @@ export default defineConfig({
     "./src/modules/idempotency/schema.ts",
     "./src/modules/ledger/schema.ts",
     "./src/modules/transfers/schema.ts",
-    "./src/modules/wallets/schema.ts"
+    "./src/modules/wallets/schema.ts",
+    "./src/modules/withdrawals/schema.ts"
   ],
   out: "./drizzle",
   dialect: "postgresql",
