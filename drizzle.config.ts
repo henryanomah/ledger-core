@@ -6,6 +6,7 @@ const config = parseEnv(process.env);
 export default defineConfig({
   schema: [
     "./src/modules/auth/schema.ts",
+    "./src/modules/idempotency/schema.ts",
     "./src/modules/ledger/schema.ts",
     "./src/modules/wallets/schema.ts"
   ],
