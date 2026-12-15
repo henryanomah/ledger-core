@@ -1,3 +1,4 @@
+import { PassThrough } from "node:stream";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { createApp } from "./app.ts";
@@ -154,5 +155,86 @@ describe("Security middleware (helmet and rate limiting)", () => {
 
     expect(response.status).toBe(500);
     expect(response.body).toEqual({ error: "Internal server error" });
+  });
+});
+
+describe("Observability, readiness, and X-Request-Id correlation", () => {
+  it("returns structured readiness status on GET /api/v1/ready", async () => {
+    const readyApp = createApp({
+      db: { execute: async () => ({ rows: [{ ok: 1 }] }) },
+      logger: createLogger("silent")
+    });
+    const downApp = createApp({
+      db: {
+        execute: async () => {
+          throw new Error("DB down");
+        }
+      },
+      logger: createLogger("silent")
+    });
+
+    const okRes = await request(readyApp).get("/api/v1/ready");
+    const errRes = await request(downApp).get("/api/v1/ready");
+
+    expect(okRes.status).toBe(200);
+    expect(okRes.body).toMatchObject({
+      status: "ready",
+      checks: { database: "reachable" }
+    });
+    expect(typeof okRes.body.uptimeSeconds).toBe("number");
+
+    expect(errRes.status).toBe(503);
+    expect(errRes.body).toMatchObject({
+      status: "not_ready",
+      checks: { database: "unreachable" }
+    });
+  });
+
+  it("generates and propagates X-Request-Id and emits redacted structured request logs", async () => {
+    const stream = new PassThrough();
+    const lines: string[] = [];
+    stream.on("data", (chunk: Buffer) => {
+      lines.push(chunk.toString("utf8"));
+    });
+
+    const app = createApp({
+      db: { execute: async () => ({ rows: [{ ok: 1 }] }) },
+      logger: createLogger("info", stream)
+    });
+
+    const generatedRes = await request(app)
+      .get("/api/v1/health")
+      .set("Authorization", "Bearer secret-token");
+    expect(generatedRes.headers["x-request-id"]).toBeTruthy();
+
+    const propagatedRes = await request(app)
+      .get("/api/v1/health")
+      .set("X-Request-Id", "req-correlation-123");
+    expect(propagatedRes.headers["x-request-id"]).toBe("req-correlation-123");
+
+    const parsedLogs = lines
+      .join("")
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line) as Record<string, unknown>);
+
+    expect(parsedLogs).toHaveLength(2);
+    const firstLog = parsedLogs[0]!;
+    const secondLog = parsedLogs[1]!;
+    expect(firstLog.req).toMatchObject({
+      id: generatedRes.headers["x-request-id"],
+      method: "GET",
+      url: "/api/v1/health",
+      headers: {
+        authorization: "[REDACTED]"
+      }
+    });
+    expect(firstLog.res).toMatchObject({ statusCode: 200 });
+    expect(typeof firstLog.responseTime).toBe("number");
+    expect(secondLog.req).toMatchObject({
+      id: "req-correlation-123",
+      method: "GET",
+      url: "/api/v1/health"
+    });
   });
 });

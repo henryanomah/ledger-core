@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { toNodeHandler } from "better-auth/node";
 import { sql, type SQL } from "drizzle-orm";
 import cors from "cors";
@@ -74,7 +75,32 @@ export function createApp({
       credentials: true
     })
   );
-  app.use(pinoHttp({ logger }));
+  app.use((req, res, next) => {
+    const incoming = req.header("x-request-id")?.trim();
+    const requestId = incoming && incoming.length > 0 ? incoming : randomUUID();
+    res.setHeader("X-Request-Id", requestId);
+    next();
+  });
+
+  app.use(
+    pinoHttp({
+      logger,
+      genReqId: (_req, res) => String(res.getHeader("X-Request-Id") || randomUUID()),
+      customLogLevel: (_req, res, err) => {
+        if (err || res.statusCode >= 500) {
+          return "error";
+        }
+        if (res.statusCode >= 400) {
+          return "warn";
+        }
+        return "info";
+      },
+      customProps: (_req, res) => {
+        const errorCode = (res as Response).locals?.errorCode as string | undefined;
+        return errorCode ? { errorCode } : {};
+      }
+    })
+  );
 
   const windowMs = rateLimitOptions?.windowMs ?? 15 * 60 * 1000;
   const authLimiter = rateLimit({
@@ -110,7 +136,7 @@ export function createApp({
 
   app.use(express.json());
 
-  app.get("/api/v1/health", async (_req: Request, res: Response) => {
+  app.get("/api/v1/health", async (req: Request, res: Response) => {
     try {
       await db.execute(sql`SELECT 1`);
       res.status(200).json({
@@ -118,10 +144,35 @@ export function createApp({
         database: "reachable"
       });
     } catch (error) {
-      logger.error({ err: error }, "Database health check failed");
+      res.locals.errorCode = "DATABASE_UNREACHABLE";
+      req.log.error({ err: error }, "Database health check failed");
       res.status(503).json({
         status: "error",
         database: "unreachable"
+      });
+    }
+  });
+
+  app.get("/api/v1/ready", async (req: Request, res: Response) => {
+    const uptimeSeconds = Math.floor(process.uptime());
+    try {
+      await db.execute(sql`SELECT 1`);
+      res.status(200).json({
+        status: "ready",
+        uptimeSeconds,
+        checks: {
+          database: "reachable"
+        }
+      });
+    } catch (error) {
+      res.locals.errorCode = "DATABASE_UNREACHABLE";
+      req.log.error({ err: error }, "Database readiness check failed");
+      res.status(503).json({
+        status: "not_ready",
+        uptimeSeconds,
+        checks: {
+          database: "unreachable"
+        }
       });
     }
   });
@@ -189,13 +240,14 @@ export function createApp({
     }
   }
 
-  const globalErrorHandler: ErrorRequestHandler = (err, _req, res, next) => {
+  const globalErrorHandler: ErrorRequestHandler = (err, req, res, next) => {
     if (res.headersSent) {
       next(err);
       return;
     }
 
-    logger.error({ err }, "Unhandled application error");
+    res.locals.errorCode = "INTERNAL_SERVER_ERROR";
+    req.log.error({ err }, "Unhandled application error");
     res.status(500).json({ error: "Internal server error" });
   };
   app.use(globalErrorHandler);
