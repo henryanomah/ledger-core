@@ -8,7 +8,10 @@ import type { AppAuth } from "./modules/auth/auth.ts";
 import type { AuthMiddleware } from "./modules/auth/middleware.ts";
 import type { DepositProvider } from "./modules/deposits/provider.ts";
 import { createDepositRouter } from "./modules/deposits/routes.ts";
-import { createAdminLedgerRouter } from "./modules/ledger/routes.ts";
+import {
+  createAdminLedgerRouter,
+  createAdminReconciliationRouter
+} from "./modules/ledger/routes.ts";
 import { createTransferRouter } from "./modules/transfers/routes.ts";
 import { createWalletRouter } from "./modules/wallets/routes.ts";
 import {
@@ -100,6 +103,14 @@ export function createApp({
     app.use(
       "/api/v1/admin/transactions",
       createAdminLedgerRouter({
+        db: db as AppDatabase,
+        requireAdmin: authMiddleware.requireAdmin
+      })
+    );
+
+    app.use(
+      "/api/v1/admin/reconciliation",
+      createAdminReconciliationRouter({
         db: db as AppDatabase,
         requireAdmin: authMiddleware.requireAdmin
       })

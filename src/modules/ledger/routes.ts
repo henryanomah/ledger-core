@@ -70,3 +70,27 @@ export function createAdminLedgerRouter({
   router.use(ledgerErrorMiddleware);
   return router;
 }
+
+/**
+ * Mounts admin-only global trial-balance and reconciliation endpoint.
+ */
+export function createAdminReconciliationRouter({
+  db,
+  requireAdmin
+}: {
+  db: AppDatabase;
+  requireAdmin: RequestHandler;
+}): Router {
+  const router = Router();
+
+  router.get("/", requireAdmin, async (_req, res, next) => {
+    try {
+      const report = await LedgerService.reconcileLedger(db);
+      res.status(200).json(report);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  return router;
+}

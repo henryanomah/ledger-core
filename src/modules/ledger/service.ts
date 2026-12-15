@@ -5,6 +5,7 @@ import {
 } from "./accounts.ts";
 import { postTransaction } from "./posting.ts";
 import { listAccountEntries } from "./queries.ts";
+import { reconcileLedger } from "./reconciliation.ts";
 import { reverseTransaction } from "./reversals.ts";
 
 export {
@@ -22,6 +23,12 @@ export {
 } from "./errors.ts";
 export { postTransaction } from "./posting.ts";
 export { listAccountEntries, type AccountEntryItem } from "./queries.ts";
+export {
+  computeReconciliationReport,
+  reconcileLedger,
+  type BalanceDiscrepancy,
+  type ReconciliationReport
+} from "./reconciliation.ts";
 export { reverseTransaction } from "./reversals.ts";
 
 export const LedgerService = {
@@ -30,5 +37,6 @@ export const LedgerService = {
   ensureSystemAccounts,
   listAccountEntries,
   postTransaction,
-  reverseTransaction
+  reverseTransaction,
+  reconcileLedger
 };
