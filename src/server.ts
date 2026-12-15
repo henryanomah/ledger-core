@@ -42,7 +42,8 @@ const app = createApp({
     stripe: stripeClient,
     webhookSecret: config.stripeWebhookSecret
   },
-  corsOrigins
+  corsOrigins,
+  ...(config.metricsToken ? { metricsToken: config.metricsToken } : {})
 });
 
 const server = app.listen(config.port, () => {

@@ -13,7 +13,8 @@ const rawEnvSchema = z
     BETTER_AUTH_SECRET: z.string().min(32),
     BETTER_AUTH_URL: z.string().url().optional(),
     STRIPE_SECRET_KEY: z.string().min(1),
-    STRIPE_WEBHOOK_SECRET: z.string().min(1)
+    STRIPE_WEBHOOK_SECRET: z.string().min(1),
+    METRICS_TOKEN: z.string().min(1).optional()
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === "test") {
@@ -53,6 +54,7 @@ export interface AppConfig {
   betterAuthUrl: string;
   stripeSecretKey: string;
   stripeWebhookSecret: string;
+  metricsToken?: string;
 }
 
 /**
@@ -71,6 +73,7 @@ export function parseEnv(rawEnv: Record<string, string | undefined>): AppConfig 
     betterAuthSecret: parsed.BETTER_AUTH_SECRET,
     betterAuthUrl: parsed.BETTER_AUTH_URL ?? `http://localhost:${parsed.PORT}`,
     stripeSecretKey: parsed.STRIPE_SECRET_KEY,
-    stripeWebhookSecret: parsed.STRIPE_WEBHOOK_SECRET
+    stripeWebhookSecret: parsed.STRIPE_WEBHOOK_SECRET,
+    ...(parsed.METRICS_TOKEN ? { metricsToken: parsed.METRICS_TOKEN } : {})
   };
 }

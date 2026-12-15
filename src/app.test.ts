@@ -237,4 +237,34 @@ describe("Observability, readiness, and X-Request-Id correlation", () => {
       url: "/api/v1/health"
     });
   });
+
+  it("exposes Prometheus metrics at GET /metrics and enforces optional metricsToken", async () => {
+    const openApp = createApp({
+      db: { execute: async () => ({ rows: [{ ok: 1 }] }) },
+      logger: createLogger("silent")
+    });
+
+    await request(openApp).get("/api/v1/health");
+    const openMetrics = await request(openApp).get("/metrics");
+
+    expect(openMetrics.status).toBe(200);
+    expect(openMetrics.headers["content-type"]).toContain("text/plain");
+    expect(openMetrics.text).toContain('http_requests_total{method="GET",route="/api/v1/health",status_code="200"} 1');
+    expect(openMetrics.text).toContain("http_request_duration_seconds_bucket");
+
+    const protectedApp = createApp({
+      db: { execute: async () => ({ rows: [{ ok: 1 }] }) },
+      logger: createLogger("silent"),
+      metricsToken: "metrics-secret-123"
+    });
+
+    const unauthorized = await request(protectedApp).get("/metrics");
+    const authorized = await request(protectedApp)
+      .get("/metrics")
+      .set("Authorization", "Bearer metrics-secret-123");
+
+    expect(unauthorized.status).toBe(401);
+    expect(authorized.status).toBe(200);
+    expect(authorized.text).toContain("process_cpu_");
+  });
 });

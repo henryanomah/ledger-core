@@ -1,5 +1,6 @@
 import express, { Router } from "express";
 import type Stripe from "stripe";
+import { recordStripeWebhook } from "../../config/metrics.ts";
 import type { AppDatabase } from "../../db/client.ts";
 import { processStripeWebhookEvent } from "./service.ts";
 
@@ -30,14 +31,17 @@ export function createStripeWebhookRouter({
     try {
       event = stripe.webhooks.constructEvent(req.body, signature, webhookSecret);
     } catch {
+      recordStripeWebhook("unknown", "invalid_signature");
       res.status(400).json({ error: "Invalid Stripe webhook signature" });
       return;
     }
 
     try {
       const { duplicate } = await processStripeWebhookEvent({ db, event });
+      recordStripeWebhook(event.type, duplicate ? "duplicate" : "processed");
       res.status(200).json({ received: true, duplicate });
     } catch (error) {
+      recordStripeWebhook(event.type, "error");
       next(error);
     }
   });

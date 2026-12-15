@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { recordReconciliationDiscrepancy } from "../../config/metrics.ts";
 import type { AppDatabase } from "../../db/client.ts";
 import { entries, ledgerAccounts } from "./schema.ts";
 import type { EntryDirection } from "./validation.ts";
@@ -129,7 +130,7 @@ export async function reconcileLedger(
         .from(entries)
         .groupBy(entries.accountId, entries.direction);
 
-      return computeReconciliationReport(
+      const report = computeReconciliationReport(
         accounts,
         aggregates.map((agg) => ({
           accountId: agg.accountId,
@@ -137,6 +138,12 @@ export async function reconcileLedger(
           totalAmount: Number(agg.totalAmount),
         })),
       );
+
+      if (!report.isBalanced || report.discrepancies.length > 0) {
+        recordReconciliationDiscrepancy();
+      }
+
+      return report;
     },
     { isolationLevel: "repeatable read", accessMode: "read only" },
   );

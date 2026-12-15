@@ -8,11 +8,12 @@ import express, {
   type Request,
   type Response
 } from "express";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "express-rate-limit";
 import helmet from "helmet";
 import type { Logger } from "pino";
 import { pinoHttp } from "pino-http";
 import type { AppDatabase } from "./db/client.ts";
+import { createMetrics, isValidMetricsToken } from "./config/metrics.ts";
 import type Stripe from "stripe";
 import type { AppAuth } from "./modules/auth/auth.ts";
 import type { AuthMiddleware } from "./modules/auth/middleware.ts";
@@ -45,6 +46,7 @@ export interface CreateAppOptions {
     webhookSecret: string;
   };
   corsOrigins?: string[];
+  metricsToken?: string;
   rateLimit?: {
     authMax?: number;
     apiMax?: number;
@@ -63,9 +65,11 @@ export function createApp({
   depositProvider,
   stripeWebhook,
   corsOrigins,
+  metricsToken,
   rateLimit: rateLimitOptions
 }: CreateAppOptions): Express {
   const app = express();
+  const metrics = createMetrics();
 
   app.set("trust proxy", 1);
   app.use(helmet());
@@ -101,6 +105,22 @@ export function createApp({
       }
     })
   );
+
+  app.use(metrics.middleware);
+
+  app.get("/metrics", async (req: Request, res: Response, next) => {
+    if (metricsToken && !isValidMetricsToken(req.header("authorization"), metricsToken)) {
+      res.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+
+    try {
+      res.setHeader("Content-Type", metrics.register.contentType);
+      res.status(200).send(await metrics.register.metrics());
+    } catch (error) {
+      next(error);
+    }
+  });
 
   const windowMs = rateLimitOptions?.windowMs ?? 15 * 60 * 1000;
   const authLimiter = rateLimit({

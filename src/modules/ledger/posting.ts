@@ -1,5 +1,6 @@
 import { asc, eq, inArray } from "drizzle-orm";
 import type { AppDatabase, AppTransaction } from "../../db/client.ts";
+import { recordLedgerTransaction } from "../../config/metrics.ts";
 import type { LedgerDbOrTx } from "./accounts.ts";
 import { InsufficientBalanceError } from "./errors.ts";
 import { entries, journalTransactions, ledgerAccounts } from "./schema.ts";
@@ -112,12 +113,23 @@ export async function postTransaction(
   input: PostTransactionInput
 ) {
   const { currency } = validateTransactionInput(input);
+  const kind = input.reversesTransactionId ? "reversal" : "posting";
 
-  if ("transaction" in dbOrTx && typeof dbOrTx.transaction === "function") {
-    return (dbOrTx as AppDatabase).transaction((tx) =>
-      runPostTransactionInTx(tx, input, currency)
+  try {
+    const result =
+      "transaction" in dbOrTx && typeof dbOrTx.transaction === "function"
+        ? await (dbOrTx as AppDatabase).transaction((tx) =>
+            runPostTransactionInTx(tx, input, currency)
+          )
+        : await runPostTransactionInTx(dbOrTx as LedgerDbOrTx, input, currency);
+
+    recordLedgerTransaction(kind, "success");
+    return result;
+  } catch (error) {
+    recordLedgerTransaction(
+      kind,
+      error instanceof InsufficientBalanceError ? "insufficient_balance" : "error"
     );
+    throw error;
   }
-
-  return runPostTransactionInTx(dbOrTx as LedgerDbOrTx, input, currency);
 }
