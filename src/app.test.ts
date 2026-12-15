@@ -133,4 +133,26 @@ describe("Security middleware (helmet and rate limiting)", () => {
     expect(allowed.headers["access-control-allow-credentials"]).toBe("true");
     expect(blocked.headers["access-control-allow-origin"]).toBeUndefined();
   });
+
+  it("returns structured JSON 500 for unhandled errors", async () => {
+    const app = createApp({
+      db: {
+        execute: async () => ({ rows: [{ ok: 1 }] })
+      },
+      logger: createLogger("silent"),
+      authMiddleware: {
+        requireAuth: (_req, _res, next) => {
+          next(new Error("Unexpected database failure"));
+        },
+        requireAdmin: (_req, res) => {
+          res.status(403).json({ error: "Forbidden" });
+        }
+      }
+    });
+
+    const response = await request(app).get("/api/v1/wallet");
+
+    expect(response.status).toBe(500);
+    expect(response.body).toEqual({ error: "Internal server error" });
+  });
 });

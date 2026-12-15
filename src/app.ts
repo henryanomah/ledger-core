@@ -1,7 +1,12 @@
 import { toNodeHandler } from "better-auth/node";
 import { sql, type SQL } from "drizzle-orm";
 import cors from "cors";
-import express, { type Express, type Request, type Response } from "express";
+import express, {
+  type ErrorRequestHandler,
+  type Express,
+  type Request,
+  type Response
+} from "express";
 import rateLimit from "express-rate-limit";
 import helmet from "helmet";
 import type { Logger } from "pino";
@@ -183,6 +188,17 @@ export function createApp({
       );
     }
   }
+
+  const globalErrorHandler: ErrorRequestHandler = (err, _req, res, next) => {
+    if (res.headersSent) {
+      next(err);
+      return;
+    }
+
+    logger.error({ err }, "Unhandled application error");
+    res.status(500).json({ error: "Internal server error" });
+  };
+  app.use(globalErrorHandler);
 
   return app;
 }
