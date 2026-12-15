@@ -24,3 +24,10 @@ export const deposits = pgTable(
   },
   (table) => [check("deposits_amount_positive", sql`${table.amount} > 0`)]
 );
+
+export const stripeWebhookEvents = pgTable("stripe_webhook_events", {
+  eventId: text("event_id").primaryKey(),
+  eventType: text("event_type").notNull(),
+  paymentIntentId: text("payment_intent_id"),
+  processedAt: timestamp("processed_at", { withTimezone: true }).notNull().defaultNow()
+});

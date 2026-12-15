@@ -1,15 +1,19 @@
+import Stripe from "stripe";
 import { createApp } from "./app.ts";
 import { parseEnv } from "./config/env.ts";
 import { createLogger } from "./config/logger.ts";
 import { createDb } from "./db/client.ts";
 import { createAuth } from "./modules/auth/auth.ts";
 import { createAuthMiddleware } from "./modules/auth/middleware.ts";
-import { SimulatedDepositProvider } from "./modules/deposits/provider.ts";
+import { StripeDepositProvider } from "./modules/deposits/provider.ts";
+import { LedgerService } from "./modules/ledger/service.ts";
 import { provisionUserWallet } from "./modules/wallets/service.ts";
 
 const config = parseEnv(process.env);
 const logger = createLogger(config.logLevel);
 const database = createDb(config.databaseUrl);
+
+await LedgerService.ensureSystemAccounts(database.db);
 
 const auth = createAuth({
   db: database.db,
@@ -21,12 +25,24 @@ const auth = createAuth({
 });
 const authMiddleware = createAuthMiddleware(auth);
 
+const corsOrigins = process.env.CORS_ORIGIN
+  ? process.env.CORS_ORIGIN.split(",")
+      .map((origin) => origin.trim())
+      .filter(Boolean)
+  : [config.betterAuthUrl];
+
+const stripeClient = new Stripe(config.stripeSecretKey);
 const app = createApp({
   db: database.db,
   logger,
   auth,
   authMiddleware,
-  depositProvider: new SimulatedDepositProvider()
+  depositProvider: new StripeDepositProvider(stripeClient),
+  stripeWebhook: {
+    stripe: stripeClient,
+    webhookSecret: config.stripeWebhookSecret
+  },
+  corsOrigins
 });
 
 const server = app.listen(config.port, () => {

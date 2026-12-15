@@ -1,13 +1,18 @@
 import { toNodeHandler } from "better-auth/node";
 import { sql, type SQL } from "drizzle-orm";
+import cors from "cors";
 import express, { type Express, type Request, type Response } from "express";
+import rateLimit from "express-rate-limit";
+import helmet from "helmet";
 import type { Logger } from "pino";
 import { pinoHttp } from "pino-http";
 import type { AppDatabase } from "./db/client.ts";
+import type Stripe from "stripe";
 import type { AppAuth } from "./modules/auth/auth.ts";
 import type { AuthMiddleware } from "./modules/auth/middleware.ts";
 import type { DepositProvider } from "./modules/deposits/provider.ts";
 import { createDepositRouter } from "./modules/deposits/routes.ts";
+import { createStripeWebhookRouter } from "./modules/deposits/webhook.ts";
 import {
   createAdminLedgerRouter,
   createAdminReconciliationRouter
@@ -29,24 +34,73 @@ export interface CreateAppOptions {
   auth?: AppAuth;
   authMiddleware?: AuthMiddleware;
   depositProvider?: DepositProvider;
+  stripeWebhook?: {
+    stripe: Stripe;
+    webhookSecret: string;
+  };
+  corsOrigins?: string[];
+  rateLimit?: {
+    authMax?: number;
+    apiMax?: number;
+    windowMs?: number;
+  };
 }
 
 /**
- * Builds the Express application with structured logging, auth routes, wallet/deposit routes, and health checks.
+ * Builds the Express application with security headers, rate limiting, structured logging, auth routes, wallet/deposit routes, and health checks.
  */
 export function createApp({
   db,
   logger,
   auth,
   authMiddleware,
-  depositProvider
+  depositProvider,
+  stripeWebhook,
+  corsOrigins,
+  rateLimit: rateLimitOptions
 }: CreateAppOptions): Express {
   const app = express();
 
+  app.set("trust proxy", 1);
+  app.use(helmet());
+  app.use(
+    cors({
+      origin: corsOrigins && corsOrigins.length > 0 ? corsOrigins : false,
+      credentials: true
+    })
+  );
   app.use(pinoHttp({ logger }));
 
+  const windowMs = rateLimitOptions?.windowMs ?? 15 * 60 * 1000;
+  const authLimiter = rateLimit({
+    windowMs,
+    limit: rateLimitOptions?.authMax ?? 60,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: { error: "Too many authentication requests, please try again later" }
+  });
+  const apiLimiter = rateLimit({
+    windowMs,
+    limit: rateLimitOptions?.apiMax ?? 300,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: { error: "Too many requests, please try again later" }
+  });
+
   if (auth) {
+    app.use("/api/auth", authLimiter);
     app.all("/api/auth/*splat", toNodeHandler(auth));
+  }
+
+  if (stripeWebhook) {
+    app.use(
+      "/api/v1/webhooks/stripe",
+      createStripeWebhookRouter({
+        db: db as AppDatabase,
+        stripe: stripeWebhook.stripe,
+        webhookSecret: stripeWebhook.webhookSecret
+      })
+    );
   }
 
   app.use(express.json());
@@ -68,6 +122,8 @@ export function createApp({
   });
 
   if (authMiddleware) {
+    app.use("/api/v1", apiLimiter);
+
     app.use(
       "/api/v1/wallet",
       createWalletRouter({

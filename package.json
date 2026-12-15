@@ -4,24 +4,29 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/server.ts",
+    "dev": "infisical run --env=dev -- tsx watch src/server.ts",
     "start": "tsx src/server.ts",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "infisical run --env=dev -- vitest run",
     "test:watch": "vitest",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate"
+    "db:migrate": "infisical run --env=dev -- drizzle-kit migrate"
   },
   "dependencies": {
     "better-auth": "^1.7.30",
+    "cors": "^2.8.6",
     "drizzle-orm": "^0.45.2",
     "express": "^5.1.0",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
     "pg": "^8.16.0",
     "pino": "^9.7.0",
     "pino-http": "^10.5.0",
+    "stripe": "^23.3.0",
     "zod": "^3.25.0"
   },
   "devDependencies": {
+    "@types/cors": "^2.8.19",
     "@types/express": "^5.0.3",
     "@types/node": "^22.20.8",
     "@types/pg": "^8.15.0",
