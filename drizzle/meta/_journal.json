@@ -50,6 +50,13 @@
       "when": 1797283806876,
       "tag": "0006_curvy_viper",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797290854233,
+      "tag": "0007_wide_miss_america",
+      "breakpoints": true
     }
   ]
 }

@@ -10,6 +10,7 @@ export interface EntryInput {
 export interface PostTransactionInput {
   referenceId: string;
   description?: string;
+  reversesTransactionId?: string;
   entries: EntryInput[];
 }
 
@@ -62,4 +63,23 @@ export function validateTransactionInput(input: PostTransactionInput): { currenc
   }
 
   return { currency };
+}
+
+/**
+ * Produces an equal-and-opposite entry list by swapping debit and credit directions.
+ */
+export function buildReversalEntries(
+  originalEntries: Array<{
+    accountId: string;
+    direction: EntryDirection;
+    amount: number;
+    currency: string;
+  }>
+): EntryInput[] {
+  return originalEntries.map((entry) => ({
+    accountId: entry.accountId,
+    direction: entry.direction === "debit" ? "credit" : "debit",
+    amount: entry.amount,
+    currency: entry.currency
+  }));
 }

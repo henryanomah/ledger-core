@@ -8,7 +8,8 @@ import {
   pgTable,
   text,
   timestamp,
-  uuid
+  uuid,
+  type AnyPgColumn
 } from "drizzle-orm/pg-core";
 
 export const ledgerAccountTypeEnum = pgEnum("ledger_account_type", [
@@ -35,6 +36,9 @@ export const journalTransactions = pgTable("journal_transactions", {
   id: uuid("id").defaultRandom().primaryKey(),
   referenceId: text("reference_id").notNull().unique(),
   description: text("description"),
+  reversesTransactionId: uuid("reverses_transaction_id")
+    .unique()
+    .references((): AnyPgColumn => journalTransactions.id),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validateTransactionInput } from "./validation.ts";
+import { buildReversalEntries, validateTransactionInput } from "./validation.ts";
 
 describe("validateTransactionInput", () => {
   it("accepts a balanced two-entry USD transaction", () => {
@@ -79,5 +79,19 @@ describe("validateTransactionInput", () => {
         ]
       })
     ).toThrow(/balanced/);
+  });
+});
+
+describe("buildReversalEntries", () => {
+  it("swaps debit and credit directions while preserving accountId, amount, and currency", () => {
+    const swapped = buildReversalEntries([
+      { accountId: "acc-1", direction: "debit", amount: 2500, currency: "USD" },
+      { accountId: "acc-2", direction: "credit", amount: 2500, currency: "USD" }
+    ]);
+
+    expect(swapped).toEqual([
+      { accountId: "acc-1", direction: "credit", amount: 2500, currency: "USD" },
+      { accountId: "acc-2", direction: "debit", amount: 2500, currency: "USD" }
+    ]);
   });
 });
