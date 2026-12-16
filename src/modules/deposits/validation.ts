@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const createDepositSchema = z.object({
+export const createDepositSchema = z.object({
   amountCents: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
   currency: z.literal("USD").default("USD")
 });

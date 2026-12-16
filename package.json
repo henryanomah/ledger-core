@@ -13,6 +13,8 @@
     "db:migrate": "infisical run --env=dev -- drizzle-kit migrate"
   },
   "dependencies": {
+    "@asteasolutions/zod-to-openapi": "^7.3.4",
+    "@scalar/express-api-reference": "^0.10.49",
     "better-auth": "^1.7.30",
     "cors": "^2.8.6",
     "drizzle-orm": "^0.45.2",

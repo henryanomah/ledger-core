@@ -18,6 +18,7 @@ import type Stripe from "stripe";
 import type { AppAuth } from "./modules/auth/auth.ts";
 import type { AuthMiddleware } from "./modules/auth/middleware.ts";
 import type { DepositProvider } from "./modules/deposits/provider.ts";
+import { createDocsRouter } from "./modules/docs/routes.ts";
 import { createDepositRouter } from "./modules/deposits/routes.ts";
 import { createStripeWebhookRouter } from "./modules/deposits/webhook.ts";
 import {
@@ -196,6 +197,8 @@ export function createApp({
       });
     }
   });
+
+  app.use("/api/v1", createDocsRouter());
 
   if (authMiddleware) {
     app.use("/api/v1", apiLimiter);

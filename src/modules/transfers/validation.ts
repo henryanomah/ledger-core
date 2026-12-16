@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const createTransferSchema = z.object({
+export const createTransferSchema = z.object({
   toWalletId: z.string().uuid(),
   amountCents: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
   currency: z.literal("USD").default("USD")

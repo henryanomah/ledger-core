@@ -10,7 +10,7 @@ const cursorPayloadSchema = z.object({
   id: z.string().uuid()
 });
 
-const querySchema = z.object({
+export const walletTransactionsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
   cursor: z.string().min(1).optional()
 });
@@ -45,7 +45,7 @@ export function parseWalletTransactionsQuery(rawQuery: unknown): {
   limit: number;
   cursor: EntryCursor | undefined;
 } {
-  const parsed = querySchema.parse(rawQuery);
+  const parsed = walletTransactionsQuerySchema.parse(rawQuery);
   return {
     limit: parsed.limit,
     cursor: parsed.cursor ? decodeCursor(parsed.cursor) : undefined
