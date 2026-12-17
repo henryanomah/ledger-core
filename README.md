@@ -1,119 +1,116 @@
+![LedgerCore — Digital Wallet & Double-Entry Ledger](docs/img/hero.jpg)
+
 # LedgerCore
 
-A digital wallet and double-entry financial ledger backend built with TypeScript, Express, PostgreSQL, and Drizzle ORM. All monetary amounts are represented in integer minor units (cents) and backed by an immutable, balanced double-entry journal.
+A digital wallet and double-entry financial ledger backend built with **TypeScript**, **Express 5**, **PostgreSQL**, and **Drizzle ORM**.
 
-## Architecture
+![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-22-339933?style=flat-square&logo=node.js&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-4169E1?style=flat-square&logo=postgresql&logoColor=white)
+![OpenAPI](https://img.shields.io/badge/OpenAPI-3.1-6BA539?style=flat-square&logo=openapiinitiative&logoColor=white)
 
-LedgerCore is organized as a modular monolith with feature-based modules under `src/modules/`:
+## Why LedgerCore
 
-```text
-src/
-├── config/                  # Environment validation, Pino logger, Prometheus metrics
-├── db/                      # PostgreSQL client and Drizzle schema exports
-└── modules/
-    ├── auth/                # Better Auth integration, session & admin RBAC middleware
-    ├── deposits/            # Deposit initiation, simulated/Stripe providers, webhook handler
-    ├── docs/                # OpenAPI 3.1 spec generator (Zod-synced) & Scalar API docs
-    ├── idempotency/         # Idempotency-Key hashing, atomic replay, conflict protection
-    ├── ledger/              # Double-entry posting engine, reversals, trial-balance reconciliation
-    ├── transfers/           # Atomic peer-to-peer wallet transfers
-    ├── wallets/             # 1:1 USD wallet provisioning, balance & cursor-paginated history
-    └── withdrawals/         # Withdrawal holds, admin settlement & failure release
-```
+- **Strict Double-Entry Accounting**: Every deposit, transfer, withdrawal, and reversal posts an immutable, balanced journal transaction (`totalDebits === totalCredits`) in integer minor units (cents)—never floating-point math.
+- **Deadlock-Free Concurrency**: Multi-account postings lock ledger accounts in deterministic ascending UUID order (`SELECT ... FOR UPDATE`), eliminating deadlocks on opposing concurrent transfers (`A → B` and `B → A`).
+- **Atomic Idempotency**: Mutating endpoints (`POST /api/v1/deposits`, `/transfers`, `/withdrawals`) enforce `Idempotency-Key` with SHA-256 payload hashing—replaying identical retries (`201`), rejecting payload mismatches (`422`), and guarding concurrent in-flight requests (`409`).
+- **Compensating Reversals & Reconciliation**: Historical rows are never mutated or deleted; reversals post equal-and-opposite entries, and `GET /api/v1/admin/reconciliation` verifies global trial-balance integrity.
+- **Signed Webhook Deduplication**: Stripe webhooks verify HMAC-SHA256 `stripe-signature` headers over raw request bytes and deduplicate replayed events atomically.
 
-## Tech Stack
+## Double-Entry Money Flow
 
-- **Runtime & Framework**: Node.js, TypeScript, Express 5
-- **Database & ORM**: PostgreSQL (Neon), Drizzle ORM
-- **Validation & API Docs**: Zod, `@asteasolutions/zod-to-openapi`, Scalar (`@scalar/express-api-reference`)
-- **Authentication**: Better Auth (cookie sessions & Bearer tokens, role-based admin access)
-- **Payments & Secrets**: Stripe SDK (webhook HMAC verification), Infisical (runtime secret injection)
-- **Observability**: Pino structured logging, Prometheus (`prom-client`) + Grafana via Docker Compose
-- **Testing**: Vitest, Supertest
+![Double-Entry Money Flow](docs/img/money-flow.jpg)
 
-## Prerequisites
+LedgerCore is organized as a modular monolith under `src/modules/`:
 
-- Node.js 22+
-- PostgreSQL database (e.g., Neon) with separate `DATABASE_URL` and `TEST_DATABASE_URL`
-- [Infisical CLI](https://infisical.com/docs/cli/overview) for runtime secret injection
-- Docker & Docker Compose (optional, for local Prometheus & Grafana)
+| Module        | Responsibility                                                                      |
+| :------------ | :---------------------------------------------------------------------------------- |
+| `auth`        | Better Auth integration, cookie & Bearer sessions, admin RBAC middleware            |
+| `wallets`     | 1:1 USD wallet provisioning, available balance, cursor-paginated ledger history     |
+| `deposits`    | Deposit initiation, Stripe/simulated providers, HMAC-verified webhook handler       |
+| `transfers`   | Atomic peer-to-peer transfers between wallets                                       |
+| `withdrawals` | Withdrawal holds, admin settlement, and failure release                             |
+| `ledger`      | Double-entry posting engine, reversals, and trial-balance reconciliation            |
+| `idempotency` | `Idempotency-Key` hashing, atomic replay, and conflict protection                   |
+| `docs`        | Zod-synced OpenAPI 3.1 spec (`/api/v1/openapi.json`) and Scalar UI (`/api/v1/docs`) |
 
-## Environment Variables
+## Concurrency & Load Verification
 
-Secrets are injected at runtime via Infisical (`infisical run --env=dev -- ...`) rather than `.env` files:
+![Concurrency & Double-Spend Protection](docs/img/concurrency-guard.jpg)
 
-| Variable | Required | Description |
-| :--- | :--- | :--- |
-| `NODE_ENV` | No | `development` (default), `test`, or `production` |
-| `PORT` | No | HTTP server port (default `3000`) |
-| `LOG_LEVEL` | No | Pino log level (default `info`) |
-| `DATABASE_URL` | Yes (non-test) | PostgreSQL connection string for dev/prod |
-| `TEST_DATABASE_URL` | Yes (`test`) | Isolated PostgreSQL connection string for tests |
-| `BETTER_AUTH_SECRET` | Yes | Signing secret (minimum 32 characters) |
-| `BETTER_AUTH_URL` | No | Base URL for Better Auth (defaults to `http://localhost:<PORT>`) |
-| `STRIPE_SECRET_KEY` | Yes | Stripe API secret key |
-| `STRIPE_WEBHOOK_SECRET` | Yes | Stripe webhook endpoint signing secret |
-| `METRICS_TOKEN` | No | Optional Bearer token protecting `GET /metrics` |
+`npm run verify:concurrency` ([`scripts/load-concurrency.ts`](scripts/load-concurrency.ts)) fires **30 simultaneous HTTP requests** against a shared hot wallet (15 parallel transfers, 10 parallel withdrawals, and 5 opposing transfers) and asserts zero deadlocks, zero negative balances, and passing global reconciliation:
+
+| Metric                               | Observed Result                                                         |
+| :----------------------------------- | :---------------------------------------------------------------------- |
+| Concurrent HTTP Requests             | `30` (`15` transfers, `10` withdrawals, `5` opposing transfers)         |
+| Succeeded (`201 Created`)            | `16`                                                                    |
+| Rejected Insufficient Funds (`422`)  | `14`                                                                    |
+| Server Errors / Deadlocks (`5xx`)    | `0`                                                                     |
+| Elapsed Time                         | `5648 ms`                                                               |
+| Global Reconciliation (`isBalanced`) | `true` (`totalDebits: 28500`, `totalCredits: 28500`, `0` discrepancies) |
 
 ## Getting Started
 
-1. **Install dependencies**
+### Prerequisites
 
-   ```bash
-   npm install
-   ```
+- **Node.js 22+** and **PostgreSQL** (e.g., Neon with separate `DATABASE_URL` and `TEST_DATABASE_URL`)
+- **[Infisical CLI](https://infisical.com/docs/cli/overview)** for runtime secret injection (no `.env` files)
+- **Docker & Docker Compose** (optional, for production image or local Prometheus & Grafana)
 
-2. **Run database migrations**
+### Quick Commands
 
-   ```bash
-   npm run db:migrate
-   ```
+```bash
+npm install               # Install dependencies
+npm run db:migrate        # Run Drizzle migrations
+npm run dev               # Start dev server with Infisical
+npm run typecheck         # Run TypeScript typecheck
+npm run build             # Compile production JS to dist/
+npm test                  # Run full Vitest unit & integration suite
+npm run verify:concurrency # Run hot-wallet concurrency verification
+```
 
-3. **Start the development server**
+<details>
+<summary><strong>Environment Variables</strong> (injected at runtime via Infisical)</summary>
 
-   ```bash
-   npm run dev
-   ```
+| Variable                | Required       | Description                                                      |
+| :---------------------- | :------------- | :--------------------------------------------------------------- |
+| `NODE_ENV`              | No             | `development` (default), `test`, or `production`                 |
+| `PORT`                  | No             | HTTP server port (default `3000`)                                |
+| `LOG_LEVEL`             | No             | Pino log level (default `info`)                                  |
+| `DATABASE_URL`          | Yes (non-test) | PostgreSQL connection string for dev/prod                        |
+| `TEST_DATABASE_URL`     | Yes (`test`)   | Isolated PostgreSQL connection string for tests                  |
+| `BETTER_AUTH_SECRET`    | Yes            | Signing secret (minimum 32 characters)                           |
+| `BETTER_AUTH_URL`       | No             | Base URL for Better Auth (defaults to `http://localhost:<PORT>`) |
+| `STRIPE_SECRET_KEY`     | Yes            | Stripe API secret key                                            |
+| `STRIPE_WEBHOOK_SECRET` | Yes            | Stripe webhook endpoint signing secret                           |
+| `METRICS_TOKEN`         | No             | Optional Bearer token protecting `GET /metrics`                  |
 
-4. **Typecheck & Run Tests**
-
-   ```bash
-   npm run typecheck
-   npm test
-   ```
+</details>
 
 ## API Documentation
 
-LedgerCore publishes a live OpenAPI 3.1 specification generated directly from its Zod validation schemas:
+LedgerCore publishes an OpenAPI 3.1 specification generated directly from its Zod schemas:
 
 - **Interactive Docs (Scalar)**: `GET /api/v1/docs`
 - **OpenAPI 3.1 JSON Spec**: `GET /api/v1/openapi.json`
 
-### Quickstart Walkthrough
+<details>
+<summary><strong>Quickstart Walkthrough</strong></summary>
 
 1. **Register two users** via `POST /api/auth/sign-up/email` (each sign-up auto-provisions a USD wallet).
 2. **Sign in** via `POST /api/auth/sign-in/email` and call `GET /api/v1/wallet` to inspect `walletId` and `availableBalance`.
 3. **Fund a wallet** via `POST /api/v1/deposits` (with an `Idempotency-Key` header) and settle via `stripe listen --forward-to localhost:3000/api/v1/webhooks/stripe`.
 4. **Transfer or withdraw** via `POST /api/v1/transfers` (using the second user's `walletId` as `toWalletId`) or `POST /api/v1/withdrawals`.
 
-### Key API Conventions
+</details>
 
-- **Authentication**: Authenticate via Better Auth (`/api/auth/sign-up/email`, `/api/auth/sign-in/email`) using either the `better-auth.session_token` HTTP-only cookie or `Authorization: Bearer <token>`.
-- **Idempotency**: Mutating endpoints (`POST /api/v1/deposits`, `POST /api/v1/transfers`, `POST /api/v1/withdrawals`) require an `Idempotency-Key` header. Replaying the same key with the same payload returns the stored response; reusing a key with a different payload returns `422`; concurrent in-flight requests return `409`.
-- **Pagination**: `GET /api/v1/wallet/transactions` uses opaque base64url keyset cursors (`limit`, `cursor`) and returns `{ items, nextCursor }`.
-- **Monetary Units**: All amounts are positive integers in minor units (cents).
+## Production, CI/CD & Observability
 
-## Observability
+![Grafana Node.js CPU, Event Loop, and Version](docs/img/grafana-runtime-1.png)
+![Grafana Node.js Memory Usage and Active Handlers](docs/img/grafana-runtime-2.png)
+![Grafana Node.js Heap Detail](docs/img/grafana-runtime-3.png)
 
-- **Liveness**: `GET /api/v1/health`
-- **Readiness**: `GET /api/v1/ready`
-- **Prometheus Metrics**: `GET /metrics` (supports optional `METRICS_TOKEN` Bearer auth)
-
-To run the local Prometheus and Grafana stack:
-
-```bash
-docker compose up -d
-```
-
-- **Prometheus**: `http://localhost:9090`
-- **Grafana**: `http://localhost:3001`
+- **GitHub Actions CI** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)): Runs `npm run typecheck`, `npm run build`, and `npx vitest run` on every push and pull request to `main`.
+- **Docker Production Build** ([`Dockerfile`](Dockerfile)): Multi-stage Node 22 Alpine image compiling TypeScript to `dist/` with zero `.env` files.
+- **Health & Metrics**: `GET /api/v1/health`, `GET /api/v1/ready`, and `GET /metrics` (Prometheus).
+- **Local Monitoring Stack**: Run `docker compose up -d` for Prometheus (`http://localhost:9090`) and Grafana (`http://localhost:3001`).
