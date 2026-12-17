@@ -4,6 +4,8 @@
 
 A digital wallet and double-entry financial ledger backend built with **TypeScript**, **Express 5**, **PostgreSQL**, and **Drizzle ORM**.
 
+**[Live Interactive API Docs (Scalar)](https://ledger-core-bcep.onrender.com/api/v1/docs)** · **[OpenAPI 3.1 Spec](https://ledger-core-bcep.onrender.com/api/v1/openapi.json)** · **[Health Check](https://ledger-core-bcep.onrender.com/api/v1/health)**
+
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![Node.js](https://img.shields.io/badge/Node.js-22-339933?style=flat-square&logo=node.js&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-4169E1?style=flat-square&logo=postgresql&logoColor=white)

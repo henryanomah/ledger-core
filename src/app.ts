@@ -198,6 +198,10 @@ export function createApp({
     }
   });
 
+  app.get("/", (_req: Request, res: Response) => {
+    res.redirect("/api/v1/docs");
+  });
+
   app.use("/api/v1", createDocsRouter());
 
   if (authMiddleware) {
